@@ -1,6 +1,11 @@
 {
   "version": 2,
   "functions": {
-    "api/generar-carta-pdf.js": { "includeFiles": "assets/**" }
+    "api/generar-carta-pdf.js": {
+      "includeFiles": "assets/**"
+    },
+    "api/anthropic.js": {
+      "maxDuration": 60
+    }
   }
 }
