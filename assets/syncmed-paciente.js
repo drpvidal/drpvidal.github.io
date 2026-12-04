@@ -9,7 +9,8 @@
     ['recetario.html', 'Antibióticos'],
     ['recetario2.html', 'Receta múltiple'],
     ['receta-libre.html', 'Receta libre'],
-    ['cartas.html', 'Cartas y justificantes']
+    ['cartas.html', 'Cartas y justificantes'],
+    ['indicaciones.html', 'Indicaciones médicas']
   ];
 
   var nombre = document.getElementById('nombre');

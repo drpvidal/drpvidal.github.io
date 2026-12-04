@@ -18,14 +18,14 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    const { nombre, fecha, titulo, texto, tamano } = req.body || {};
+    const { nombre, fecha, titulo, texto, tamano, compacto } = req.body || {};
     const F = CartaLayout.formato(tamano);
     const doc = new PDFDocument({ size: [F.W, F.H], autoFirstPage: false, margin: 0,
       info: { Title: titulo || 'Carta médica', Author: 'Dr. Pablo Vidal González' } });
 
     const medir = (s, size, bold) => doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).widthOfString(s);
     const fechaTexto = fecha ? 'Ciudad de México, a ' + fecha : '';
-    const L = CartaLayout.calcular({ tamano, titulo, texto, fechaTexto }, medir);
+    const L = CartaLayout.calcular({ tamano, titulo, texto, fechaTexto, compacto: !!compacto }, medir);
 
     const chunks = [];
     doc.on('data', c => chunks.push(c));

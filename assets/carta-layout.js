@@ -75,17 +75,25 @@
   }
 
   // Convierte el texto en renglones ya partidos al ancho disponible
-  function renglones(texto, ancho, medir) {
+  // Encabezado de sección tipo "1. Dieta:" o "MEDICAMENTOS:" -> negritas
+  function esEncabezado(p) {
+    return p.length < 70 && /:$/.test(p) && (/^\d+[.)-]+\s/.test(p) || p === p.toUpperCase());
+  }
+
+  function renglones(texto, ancho, medir, medirB, compacto) {
     var res = [];
     var parrafos = texto.split(/\n/);
     for (var i = 0; i < parrafos.length; i++) {
       var p = parrafos[i].trim();
       if (!p) { res.push({ gap: true }); continue; }
-      var ls = partirLinea(p.split(/\s+/), ancho, medir);
+      var neg = esEncabezado(p);
+      var vineta = /^[-•]\s/.test(p);
+      var ls = partirLinea(p.split(/\s+/), vineta ? ancho - 10 : ancho, neg ? medirB : medir);
       for (var j = 0; j < ls.length; j++) {
-        res.push({ text: ls[j], justify: j < ls.length - 1 });
+        res.push({ text: ls[j], justify: j < ls.length - 1, bold: neg, sangria: vineta && j > 0 ? 10 : 0 });
       }
-      res.push({ parEnd: true });
+      // En listas (compacto) los renglones van seguidos; sólo la línea en blanco separa
+      res.push(compacto ? { parEnd: true, cero: true } : { parEnd: true });
     }
     // sin espacios al final
     while (res.length && (res[res.length - 1].gap || res[res.length - 1].parEnd)) res.pop();
@@ -108,14 +116,15 @@
       var m = function (s) { return medir(s, f, false); };
       var mb = function (s) { return medir(s, f + 1.5, true); };
       var titLines = titulo ? partirLinea(titulo.split(/\s+/), F.w, mb) : [];
-      var body = renglones(cuerpo, F.w, m);
+      var mB = function (s) { return medir(s, f, true); };
+      var body = renglones(cuerpo, F.w, m, mB, opts.compacto);
       var firmaH = F.firmaW * FIRMA_RATIO;
       // Nombre del médico bajo la firma: el mismo del membrete, más grande que el texto
       var NOMBRE_DR = f * 0.9;
       var cabecera = (fecha ? f + f * 2.2 : 0) + (titLines.length ? titLines.length * (f + 1.5) * 1.4 + f * 1.8 : 0);
       var bodyH = 0;
       // Un renglón en blanco entre párrafos (ej. después de "A quien corresponda:")
-      body.forEach(function (r) { bodyH += r.gap ? 0 : r.parEnd ? lh * 0.75 : lh; });
+      body.forEach(function (r) { bodyH += r.gap ? (opts.compacto ? lh * 0.5 : 0) : r.parEnd ? (r.cero ? 0 : lh * 0.75) : lh; });
       var firmaBloque = f * 1.0 + firmaH + NOMBRE_DR + 4;
       return { f: f, lh: lh, nombreDr: NOMBRE_DR, titLines: titLines, body: body, firmaH: firmaH,
                cabecera: cabecera, bodyH: bodyH, firmaBloque: firmaBloque,
@@ -125,17 +134,28 @@
     // 1º intenta con interlineado 1.5 bajando la letra; si no cabe,
     // aprieta un poco el interlineado antes de recurrir a una 2ª hoja
     var M = null;
-    var interlineados = [INTERLINEADO, 1.45];
-    buscar:
-    for (var n = 0; n < interlineados.length; n++) {
-      for (var f = F.fMax; f >= F.fMin - 0.001; f -= 0.25) {
-        M = medidas(Math.round(f * 100) / 100, interlineados[n]);
-        if (M.total <= avail) break buscar;
+    var interlineados = opts.compacto ? [1.5, 1.3] : [INTERLINEADO, 1.45];  // listas: renglones más juntos
+    if (opts.compacto) {
+      // Listas: primero la letra más grande posible, juntando renglones si hace falta
+      buscarL:
+      for (var f2 = F.fMax; f2 >= F.fMin - 0.001; f2 -= 0.25) {
+        for (var n2 = 0; n2 < interlineados.length; n2++) {
+          M = medidas(Math.round(f2 * 100) / 100, interlineados[n2]);
+          if (M.total <= avail) break buscarL;
+        }
+      }
+    } else {
+      buscar:
+      for (var n = 0; n < interlineados.length; n++) {
+        for (var f = F.fMax; f >= F.fMin - 0.001; f -= 0.25) {
+          M = medidas(Math.round(f * 100) / 100, interlineados[n]);
+          if (M.total <= avail) break buscar;
+        }
       }
     }
     var unaHoja = M.total <= avail;
     // Si de todos modos van a ser 2 hojas, mejor una letra más cómoda de leer
-    if (!unaHoja) M = medidas(Math.round((F.fMax + F.fMin) / 2 * 4) / 4);
+    if (!unaHoja) M = medidas(Math.round((F.fMax + F.fMin) / 2 * 4) / 4, opts.compacto ? 1.4 : INTERLINEADO);
     var pages = [];
     var page = { items: [] };
     pages.push(page);
@@ -159,8 +179,8 @@
     var limite = unaHoja ? F.bottom : F.bottom - 12;
     for (var i = 0; i < M.body.length; i++) {
       var r = M.body[i];
-      if (r.gap) continue;
-      if (r.parEnd) { y += M.lh * 0.75; continue; }
+      if (r.gap) { if (opts.compacto) y += M.lh * 0.5; continue; }
+      if (r.parEnd) { if (!r.cero) y += M.lh * 0.75; continue; }
       // ¿Quedan pocos renglones? que la firma no quede sola en otra hoja
       var restantes = 0;
       for (var k = i; k < M.body.length; k++) if (M.body[k].text) restantes++;
@@ -168,8 +188,8 @@
       if (y + Math.min(necesita, limite - F.top) > limite && page.items.length) {
         page = { items: [] }; pages.push(page); y = F.top;
       }
-      page.items.push({ type: 'text', text: r.text, x: F.x, y: y + fz, size: fz, bold: false,
-                        color: '#111111', align: 'left', w: F.w, justify: r.justify });
+      page.items.push({ type: 'text', text: r.text, x: F.x + (r.sangria || 0), y: y + fz, size: fz, bold: !!r.bold,
+                        color: r.bold ? AZUL : '#111111', align: 'left', w: F.w - (r.sangria || 0), justify: r.justify });
       y += M.lh;
     }
 
