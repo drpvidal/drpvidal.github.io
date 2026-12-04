@@ -109,7 +109,8 @@
       var titLines = titulo ? partirLinea(titulo.split(/\s+/), F.w, mb) : [];
       var body = renglones(cuerpo, F.w, m);
       var firmaH = F.firmaW * FIRMA_RATIO;
-      var NOMBRE_DR = F.fondo === 'receta' ? 10.5 : 12;
+      // Nombre del médico bajo la firma: siempre un poco MÁS grande que el texto
+      var NOMBRE_DR = f + 1;
       var cabecera = (fecha ? f + f * 2.2 : 0) + (titLines.length ? titLines.length * (f + 1.5) * 1.4 + f * 1.8 : 0);
       var bodyH = 0;
       // Un renglón en blanco entre párrafos (ej. después de "A quien corresponda:")
