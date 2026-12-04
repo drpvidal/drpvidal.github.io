@@ -9,6 +9,7 @@
     ['recetario.html', 'Antibióticos'],
     ['recetario2.html', 'Receta múltiple'],
     ['receta-libre.html', 'Receta libre'],
+    ['receta-ia.html', 'Receta libre IA'],
     ['cartas.html', 'Cartas y justificantes'],
     ['indicaciones.html', 'Indicaciones médicas']
   ];

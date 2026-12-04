@@ -86,7 +86,8 @@
     for (var i = 0; i < parrafos.length; i++) {
       var p = parrafos[i].trim();
       if (!p) { res.push({ gap: true }); continue; }
-      var neg = esEncabezado(p);
+      // Encabezados y medicamentos de receta ("1.- NOMBRE...") en negritas azules
+      var neg = esEncabezado(p) || /^\d+\.-\s/.test(p) || (compacto && p.length < 40 && /:$/.test(p));
       var vineta = /^[-•]\s/.test(p);
       var ls = partirLinea(p.split(/\s+/), vineta ? ancho - 10 : ancho, neg ? medirB : medir);
       for (var j = 0; j < ls.length; j++) {

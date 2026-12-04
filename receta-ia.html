@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SyncMed One | Receta Libre con IA</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{--blue:#1266ff;--cyan:#08c7c7;--navy:#0b1f3a;--muted:#64748b;}
+body{font-family:Arial,sans-serif;background:linear-gradient(180deg,#eef7ff 0%,#f8fcff 45%,#eef7ff 100%);color:var(--navy);min-height:100vh;}
+.ah{background:linear-gradient(135deg,#0b1f3a 0%,#1266ff 58%,#08c7c7 100%);padding:14px 18px;box-shadow:0 8px 26px rgba(18,102,255,.22);}
+.ah .t{font-size:1.08rem;font-weight:800;color:#fff;display:flex;align-items:center;gap:9px;}
+.ah .t:before{content:'';width:30px;height:30px;display:inline-block;background:url('assets/syncmed-one-logo.png') center/contain no-repeat;border-radius:9px;background-color:rgba(255,255,255,.96);}
+.ah .s{font-size:.62rem;color:rgba(255,255,255,.82);text-transform:uppercase;letter-spacing:.11em;margin-left:41px;}
+.main{padding:14px;max-width:520px;margin:0 auto;}
+.card{background:#fff;border-radius:10px;padding:16px;margin-bottom:12px;border:1px solid rgba(18,102,255,.10);box-shadow:0 10px 28px rgba(11,31,58,.08);}
+.ct{font-size:.67rem;font-weight:700;color:var(--blue);letter-spacing:.09em;text-transform:uppercase;margin-bottom:12px;padding-bottom:7px;border-bottom:2px solid rgba(8,199,199,.45);}
+.fg{margin-bottom:11px;}
+label.l{display:block;font-size:.67rem;font-weight:700;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px;}
+input[type=text],input[type=date],select,textarea{width:100%;padding:10px 12px;border:1.5px solid #dde5ef;border-radius:8px;font-family:Arial,sans-serif;font-size:.92rem;color:#111;background:#fff;-webkit-appearance:none;}
+select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2364748b'/%3E%3C/svg%3E") no-repeat right 12px center;}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(18,102,255,.12);}
+textarea{min-height:70px;resize:vertical;line-height:1.45;}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.eb{display:flex;align-items:center;gap:6px;padding:10px 12px;background:#eef7ff;border:1.5px solid rgba(18,102,255,.5);border-radius:8px;min-height:42px;}
+.eb .n{font-size:1.1rem;font-weight:700;color:var(--blue);}.eb .u{font-size:.76rem;color:var(--muted);}
+.seg{display:flex;gap:8px;}
+.seg button{flex:1;padding:10px 8px;border:1.5px solid #dde5ef;border-radius:8px;background:#fff;font-size:.8rem;font-weight:700;color:#555;cursor:pointer;}
+.seg button.sel{border-color:var(--blue);background:#eef7ff;color:var(--blue);}
+.chk{display:grid;gap:7px;font-size:.84rem;color:#333;background:#fafcff;border:1px solid #e6edf6;border-radius:8px;padding:10px 12px;}
+.chk label{display:flex;gap:8px;align-items:flex-start;line-height:1.3;cursor:pointer;}
+.chk input{margin-top:2px;width:16px;height:16px;flex-shrink:0;accent-color:var(--blue);}
+.sub{font-size:.7rem;font-weight:700;color:var(--muted);margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em;}
+.mic{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.mic button{width:38px;height:38px;border-radius:50%;border:2px solid #dde5ef;background:#fff;cursor:pointer;font-size:17px;flex-shrink:0;}
+.mic span{font-size:.72rem;color:var(--muted);}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;padding:13px;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:.95rem;margin-bottom:8px;color:#fff;background:linear-gradient(135deg,#1266ff 0%,#08c7c7 100%);box-shadow:0 10px 24px rgba(18,102,255,.24);}
+.btn.sec{background:#fff;color:var(--blue);border:1.5px solid var(--blue);box-shadow:none;}
+.btn:disabled{opacity:.6;}
+.row2{display:flex;gap:8px;}.row2 .btn{flex:1;}
+.info{font-size:.72rem;color:var(--muted);margin-top:4px;}
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;overflow-y:auto;padding:10px;}
+.ov.active{display:block;}
+#paginas{max-width:560px;margin:0 auto;}
+.pg-wrap{position:relative;margin:0 auto 12px;overflow:hidden;border-radius:3px;box-shadow:0 8px 30px rgba(0,0,0,.5);background:#fff;}
+.pg{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;overflow:hidden;font-family:Helvetica,Arial,sans-serif;}
+.pg img{position:absolute;display:block;}
+.pg .ln{position:absolute;white-space:nowrap;}
+.pg .ln.j{text-align:justify;text-align-last:justify;white-space:normal;}
+.ob{max-width:420px;margin:10px auto 0;display:flex;flex-direction:column;gap:8px;}
+.bv{background:none;color:#fff;border:1.5px solid rgba(255,255,255,.4);padding:11px;border-radius:10px;font-size:.88rem;font-weight:700;cursor:pointer;}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(90px);background:#0b1f3a;color:#fff;padding:9px 20px;border-radius:20px;font-size:.82rem;font-weight:700;z-index:999;transition:transform .3s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;}
+.toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<header class="ah">
+  <div class="t">SyncMed One</div>
+  <div class="s">Receta libre con IA</div>
+</header>
+<main class="main">
+  <div class="card">
+    <div class="ct">Paciente</div>
+    <div class="fg"><label class="l">Nombre completo</label>
+      <input type="text" id="nombre" placeholder="NOMBRE DEL PACIENTE" autocapitalize="characters" autocomplete="off"/></div>
+    <div class="fr">
+      <div class="fg"><label class="l">Fecha de nacimiento</label><input type="date" id="fn"/></div>
+      <div class="fg"><label class="l">Edad</label><div class="eb"><span class="n" id="edn">-</span><span class="u">años</span></div></div>
+    </div>
+    <div class="fg"><label class="l">Fecha de la receta</label><input type="date" id="fecha"/></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">¿Qué quieres recetar?</div>
+    <div class="mic"><button type="button" id="mic1" onclick="dictar('dictado','mic1','st1')">🎤</button><span id="st1">Presiona para dictar</span></div>
+    <textarea id="dictado" style="min-height:150px" placeholder="Escribe o dicta libremente. Ej: paracetamol 500 cada 8 horas por 5 días si hay dolor, omeprazol 20 en ayunas por 14 días, dieta blanda, cita en una semana con biometría hemática"></textarea>
+    <div class="row2" style="margin-top:10px">
+      <button class="btn" id="btnGen" onclick="generar()">✨ Generar con IA</button>
+      <button class="btn sec" onclick="directo()">📄 Usar texto directo</button>
+    </div>
+  </div>
+
+  <div class="card" id="resultado" style="display:none">
+    <div class="ct">Receta lista (puedes corregirla)</div>
+    <textarea id="texto" style="min-height:260px;font-size:.88rem"></textarea>
+    <div class="info" id="ajuste"></div>
+    <div class="fg" style="margin-top:12px"><label class="l">Formato</label>
+      <div class="seg"><button id="t-receta" class="sel" onclick="setTam('receta')">💊 Receta</button><button id="t-carta" onclick="setTam('carta')">📄 Hoja carta</button></div></div>
+    <div class="row2" style="margin-top:6px"><button class="btn sec" onclick="copiar()">📋 Copiar texto</button><button class="btn" onclick="vista()">Vista previa / PDF</button></div>
+  </div>
+</main>
+
+<div class="ov" id="ov">
+  <div id="paginas"></div>
+  <div class="ob">
+    <button class="btn" onclick="pdf(false)">Descargar PDF</button>
+    <button class="btn" style="background:#128C7E" onclick="pdf(true)">Compartir PDF</button>
+    <button class="bv" onclick="document.getElementById('ov').classList.remove('active')">Editar</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="assets/carta-layout.js"></script>
+<script>
+var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+var TITULO='';            // la receta no lleva título: sólo membrete, fecha, paciente, contenido y firma
+var tam='receta',_doc={};
+function el(id){return document.getElementById(id);}
+function hoy(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function fL(s){if(!s)return'';var p=s.split('-');return parseInt(p[2])+' de '+MES[parseInt(p[1])-1]+' de '+p[0];}
+function fC(s){if(!s)return'';var p=s.split('-');return parseInt(p[2])+'/'+parseInt(p[1])+'/'+p[0];}
+el('fecha').value=hoy();
+function edad(){var fn=el('fn').value;if(!fn){el('edn').textContent='-';return;}var p=fn.split('-'),h=new Date(),a=h.getFullYear()-p[0],m=h.getMonth()-(p[1]-1);if(m<0||(m===0&&h.getDate()<+p[2]))a--;el('edn').textContent=a;}
+el('fn').addEventListener('change',edad);el('fn').addEventListener('input',edad);
+
+function encabezadoPaciente(){
+  var n=el('nombre').value.trim().toUpperCase(),e=el('edn').textContent,fn=el('fn').value;
+  return 'Paciente: '+(n||'-')+(e&&e!=='-'?' · Edad: '+e+' años':'')+(fn?' · FN: '+fC(fn):'');
+}
+function mostrar(cuerpo){
+  el('texto').value=encabezadoPaciente()+'\n\n'+cuerpo.replace(/\*\*/g,'').trim();
+  el('resultado').style.display='block';ajuste();
+  el('resultado').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function directo(){var d=el('dictado').value.trim();if(!d){toast('Escribe el contenido de la receta');return;}mostrar(d);}
+
+async function generar(){
+  if(!el('nombre').value.trim()){toast('Ingresa el nombre del paciente');return;}
+  var d=el('dictado').value.trim();if(!d){toast('Escribe o dicta lo que quieres recetar');return;}
+  var btn=el('btnGen');btn.disabled=true;btn.textContent='✨ Generando...';
+  var prompt='Eres el asistente del Dr. Pablo Vidal González, cirujano general y gastrointestinal en la Ciudad de México. '+
+    'Convierte el dictado del médico en el contenido de una RECETA MÉDICA en español de México.\n\n'+
+    'Paciente: '+el('nombre').value.trim().toUpperCase()+(el('edn').textContent!=='-'?', '+el('edn').textContent+' años':'')+'\n\n'+
+    'Dictado (puede venir de voz, con errores o sin puntuación):\n"""\n'+d+'\n"""\n\n'+
+    'Formato obligatorio:\n'+
+    '- Cada medicamento en dos renglones: "1.- NOMBRE EN MAYÚSCULAS (sustancia activa) presentación y concentración." y en el renglón siguiente la indicación que empieza con verbo: "Tomar/Aplicar/Usar ... cada ... horas por ... días."\n'+
+    '- Numera los medicamentos 1.-, 2.-, 3.- y deja una línea en blanco entre medicamentos.\n'+
+    '- Si el dictado trae indicaciones no farmacológicas (dieta, cuidados, estudios, cita, signos de alarma), agrégalas al final después de una línea en blanco, bajo el renglón "Indicaciones:" con viñetas "- ".\n'+
+    '- NO inventes medicamentos, dosis, frecuencias ni duraciones que no estén en el dictado. Si falta un dato, deja la indicación tal como se dictó.\n'+
+    '- Corrige ortografía y nombres de fármacos.\n'+
+    '- No incluyas nombre del paciente, fecha, título, saludo, firma ni explicaciones. Sin Markdown ni asteriscos.\n'+
+    '- Que sea breve: debe caber en la receta (media hoja).\n\nDevuelve únicamente el contenido de la receta.';
+  try{
+    var r=await fetch('/api/anthropic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({max_tokens:1200,messages:[{role:'user',content:prompt}]})});
+    var j=await r.json();
+    if(!r.ok||!j.content)throw new Error((j.error&&(j.error.message||j.error))||'Error '+r.status);
+    mostrar(j.content.map(function(i){return i.text||'';}).join(''));
+    toast('Receta generada — revísala antes de imprimir');
+  }catch(e){toast('La IA no respondió ('+e.message+')');}
+  btn.disabled=false;btn.textContent='✨ Generar con IA';
+}
+
+// --- Dictado por voz ---
+var recs={},acum={};
+function dictar(tid,bid,sid){
+  if(recs[tid]){recs[tid].stop();delete recs[tid];el(bid).textContent='🎤';el(bid).style.borderColor='#dde5ef';el(sid).textContent='Dictado detenido';return;}
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){el(sid).textContent='Tu navegador no permite dictado; usa el micrófono del teclado';return;}
+  var r=new SR();r.lang='es-MX';r.continuous=true;r.interimResults=true;acum[tid]=el(tid).value?el(tid).value+' ':'';
+  r.onresult=function(e){var f='',i='';for(var x=e.resultIndex;x<e.results.length;x++){if(e.results[x].isFinal)f+=e.results[x][0].transcript+' ';else i+=e.results[x][0].transcript;}acum[tid]+=f;el(tid).value=acum[tid]+i;};
+  r.onend=r.onerror=function(){delete recs[tid];el(bid).textContent='🎤';el(bid).style.borderColor='#dde5ef';};
+  r.start();recs[tid]=r;el(bid).textContent='⏹';el(bid).style.borderColor='#dc2626';el(sid).textContent='Dictando... presiona para detener';
+}
+
+// --- PDF con hoja membretada o receta (mismo motor que Cartas) ---
+var _cv=document.createElement('canvas').getContext('2d');
+function medir(s,size,bold){_cv.font=(bold?'bold ':'')+size+'px Helvetica, Arial, sans-serif';return _cv.measureText(s).width;}
+function datosDoc(){return{nombre:el('nombre').value.trim().toUpperCase(),fecha:fL(el('fecha').value),titulo:TITULO,texto:el('texto').value.trim(),tamano:tam,compacto:true};}
+function diseno(d){return CartaLayout.calcular({tamano:d.tamano,titulo:d.titulo,texto:d.texto,compacto:true,fechaTexto:d.fecha?'Ciudad de México, a '+d.fecha:''},medir);}
+function setTam(t){tam=t;el('t-carta').classList.toggle('sel',t==='carta');el('t-receta').classList.toggle('sel',t==='receta');ajuste();}
+function ajuste(){var d=datosDoc();if(!d.texto){el('ajuste').textContent='';return;}var L=diseno(d),h=tam==='receta'?'receta':'hoja carta';
+  el('ajuste').textContent=L.pages.length>1?'⚠️ En '+h+' saldrá en '+L.pages.length+' hojas.':'✓ Cabe en una sola '+h+' (letra '+L.fontSize.toFixed(1)+' pt).';}
+el('texto').addEventListener('input',ajuste);
+function esc_(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function pintar(d){
+  var L=diseno(d),F=L.formato,cont=el('paginas');cont.innerHTML='';
+  var ancho=Math.min(cont.clientWidth||window.innerWidth-20,560),k=ancho/F.W;
+  L.pages.forEach(function(p){
+    var w=document.createElement('div');w.className='pg-wrap';w.style.width=ancho+'px';w.style.height=(F.H*k)+'px';
+    var pg=document.createElement('div');pg.className='pg';pg.style.width=F.W+'px';pg.style.height=F.H+'px';pg.style.transform='scale('+k+')';
+    var h=F.fondo==='receta'?'<img src="assets/receta-libre-fondo-hq.jpg" style="left:0;top:0;width:'+F.W+'px;height:'+F.H+'px">'
+      :'<img src="assets/header.jpg" style="left:0;top:0;width:'+F.W+'px;height:'+F.headerH+'px"><img src="assets/footer.jpg" style="left:0;top:'+(F.H-F.footerH)+'px;width:'+F.W+'px;height:'+F.footerH+'px">';
+    p.items.forEach(function(it){
+      if(it.type==='firma'||it.type==='nombre'){h+='<img src="assets/'+(it.type==='firma'?'firma.png':'nombre-dr.png')+'" style="left:'+it.x+'px;top:'+it.y+'px;width:'+it.w+'px;height:'+it.h+'px">';return;}
+      h+='<div class="ln'+(it.justify?' j':'')+'" style="left:'+it.x+'px;top:'+(it.y-it.size*0.718)+'px;width:'+it.w+'px;font-size:'+it.size+'px;line-height:'+it.size+'px;height:'+it.size*1.2+'px;font-weight:'+(it.bold?700:400)+';color:'+it.color+';text-align:'+(it.justify?'justify':it.align)+'">'+esc_(it.text)+'</div>';
+    });
+    pg.innerHTML=h;w.appendChild(pg);cont.appendChild(w);
+  });
+}
+function vista(){var d=datosDoc();if(!d.texto){toast('Genera las indicaciones primero');return;}_doc=d;el('ov').classList.add('active');el('ov').scrollTop=0;pintar(d);}
+window.addEventListener('resize',function(){if(el('ov').classList.contains('active'))pintar(_doc);});
+function pdf(compartir){
+  toast('Generando PDF...');
+  fetch('/api/generar-carta-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_doc)})
+  .then(function(r){if(!r.ok)throw new Error('Error '+r.status);return r.blob();})
+  .then(function(blob){
+    var nombre='Receta_'+(_doc.nombre||'paciente').replace(/ /g,'_')+'.pdf',file=new File([blob],nombre,{type:'application/pdf'});
+    if(compartir&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:nombre});}
+    else{var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);toast('PDF descargado');}
+  }).catch(function(e){toast('Error: '+e.message);});
+}
+function copiar(){var t=el('texto').value;if(!t)return;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Receta copiada');},function(){el('texto').select();document.execCommand('copy');toast('Receta copiada');});}
+function toast(m){var t=el('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show');},2800);}
+</script>
+<script src="assets/syncmed-paciente.js"></script>
+</body>
+</html>
