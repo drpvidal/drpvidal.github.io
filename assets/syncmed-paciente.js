@@ -42,6 +42,7 @@
   var css = document.createElement('style');
   css.textContent =
     '.smp{max-width:520px;margin:10px auto 0;padding:0 14px;font-family:Arial,sans-serif;}' +
+    '@media(min-width:900px){body.ancho .smp{max-width:1180px;padding:0 20px;}}' +
     '.smp-box{background:#fff;border:1px solid rgba(18,102,255,.15);border-radius:10px;padding:10px 12px;box-shadow:0 6px 18px rgba(11,31,58,.06);}' +
     '.smp-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:.8rem;color:#0b1f3a;}' +
     '.smp-top b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +

@@ -51,14 +51,26 @@ textarea{min-height:70px;resize:vertical;line-height:1.45;}
 .bv{background:none;color:#fff;border:1.5px solid rgba(255,255,255,.4);padding:11px;border-radius:10px;font-size:.88rem;font-weight:700;cursor:pointer;}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(90px);background:#0b1f3a;color:#fff;padding:9px 20px;border-radius:20px;font-size:.82rem;font-weight:700;z-index:999;transition:transform .3s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;}
 .toast.show{transform:translateX(-50%) translateY(0);}
+/* Computadora: dos columnas (datos a la izquierda, resultado a la derecha). Teléfono: una columna. */
+.ph-desk{display:none;}
+@media(min-width:900px){
+  .main{max-width:1180px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;padding:20px;}
+  .col-b{position:sticky;top:14px;}
+  .ph-desk{display:block;}
+  #resultado[style*="block"] ~ .ph-desk{display:none;}
+  #texto{min-height:46vh!important;}
+  .col-b{max-height:calc(100vh - 28px);overflow-y:auto;}
+  #paginas,.ob{max-width:820px;}
+}
 </style>
 </head>
-<body>
+<body class="ancho">
 <header class="ah">
   <div class="t">SyncMed One</div>
   <div class="s">Indicaciones Médicas</div>
 </header>
 <main class="main">
+<div class="col-a">
 
   <div class="card">
     <div class="ct">Paciente</div>
@@ -119,6 +131,8 @@ textarea{min-height:70px;resize:vertical;line-height:1.45;}
 
   <button class="btn" id="btnGen" onclick="generar()">✨ Generar indicaciones</button>
 
+</div>
+<div class="col-b">
   <div class="card" id="resultado" style="display:none">
     <div class="ct">Indicaciones listas (puedes corregirlas)</div>
     <textarea id="texto" style="min-height:320px;font-size:.86rem"></textarea>
@@ -127,6 +141,8 @@ textarea{min-height:70px;resize:vertical;line-height:1.45;}
       <div class="seg"><button id="t-carta" class="sel" onclick="setTam('carta')">📄 Hoja carta</button><button id="t-receta" onclick="setTam('receta')">💊 Receta</button></div></div>
     <div class="row2" style="margin-top:6px"><button class="btn sec" onclick="copiar()">📋 Copiar texto</button><button class="btn" onclick="vista()">Vista previa / PDF</button></div>
   </div>
+  <div class="card ph-desk"><div class="ct">Resultado</div><p style="color:var(--muted);font-size:.9rem;line-height:1.5">Aquí aparecerán las indicaciones listas para revisar, copiar o sacar en PDF.</p></div>
+</div>
 </main>
 
 <div class="ov" id="ov">
@@ -267,7 +283,7 @@ el('texto').addEventListener('input',ajuste);
 function esc_(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function pintar(d){
   var L=diseno(d),F=L.formato,cont=el('paginas');cont.innerHTML='';
-  var ancho=Math.min(cont.clientWidth||window.innerWidth-20,560),k=ancho/F.W;
+  var ancho=Math.min(cont.clientWidth||window.innerWidth-20,820),k=ancho/F.W;
   L.pages.forEach(function(p){
     var w=document.createElement('div');w.className='pg-wrap';w.style.width=ancho+'px';w.style.height=(F.H*k)+'px';
     var pg=document.createElement('div');pg.className='pg';pg.style.width=F.W+'px';pg.style.height=F.H+'px';pg.style.transform='scale('+k+')';
