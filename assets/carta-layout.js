@@ -9,8 +9,8 @@
   else root.CartaLayout = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   var FIRMA_RATIO = 690 / 1546; // alto / ancho de assets/firma.png
-  var AZUL = '#1B62A8';         // mismo azul de "Dr. Pablo Vidal González" en el membrete
-  var INTERLINEADO = 1.725;     // 1.5 renglones (como en Word: 1.5 x 1.15)
+  var AZUL = '#1660A0';         // mismo azul de "Dr. Pablo Vidal González" en el membrete
+  var INTERLINEADO = 1.8;       // 1.5 renglones (como en Word) con un poco más de aire
 
   var FORMATOS = {
     // Hoja membretada tamaño carta (Letter 8.5 x 11 in)
@@ -101,7 +101,6 @@
     var cuerpo = limpiarTexto(opts.texto, titulo);
     var fecha = String(opts.fechaTexto || '').trim();
     var avail = F.bottom - F.top;
-    var nombreDr = 'DR. PABLO VIDAL GONZÁLEZ';
 
     function medidas(f, il) {
       var lh = f * (il || INTERLINEADO);
@@ -110,11 +109,13 @@
       var titLines = titulo ? partirLinea(titulo.split(/\s+/), F.w, mb) : [];
       var body = renglones(cuerpo, F.w, m);
       var firmaH = F.firmaW * FIRMA_RATIO;
-      var cabecera = (fecha ? lh + f * 0.6 : 0) + (titLines.length ? titLines.length * (f + 1.5) * 1.4 + f * 1.0 : 0);
+      var NOMBRE_DR = F.fondo === 'receta' ? 10.5 : 12;
+      var cabecera = (fecha ? f + f * 2.2 : 0) + (titLines.length ? titLines.length * (f + 1.5) * 1.4 + f * 1.8 : 0);
       var bodyH = 0;
-      body.forEach(function (r) { bodyH += r.gap ? f * 0.3 : r.parEnd ? f * 0.6 : lh; });
-      var firmaBloque = f * 0.8 + firmaH + 13;
-      return { f: f, lh: lh, titLines: titLines, body: body, firmaH: firmaH,
+      // Un renglón en blanco entre párrafos (ej. después de "A quien corresponda:")
+      body.forEach(function (r) { bodyH += r.gap ? 0 : r.parEnd ? lh * 0.75 : lh; });
+      var firmaBloque = f * 1.0 + firmaH + NOMBRE_DR * 1.8;
+      return { f: f, lh: lh, nombreDr: NOMBRE_DR, titLines: titLines, body: body, firmaH: firmaH,
                cabecera: cabecera, bodyH: bodyH, firmaBloque: firmaBloque,
                total: cabecera + bodyH + firmaBloque };
     }
@@ -143,21 +144,21 @@
     if (fecha) {
       page.items.push({ type: 'text', text: fecha, x: F.x, y: y + fz, size: fz, bold: false,
                         color: '#111111', align: 'right', w: F.w });
-      y += M.lh + fz * 0.6;
+      y += fz + fz * 2.2;   // aire entre la fecha y el título
     }
     M.titLines.forEach(function (t) {
       page.items.push({ type: 'text', text: t, x: F.x, y: y + fz + 1.5, size: fz + 1.5, bold: true,
                         color: AZUL, align: 'center', w: F.w });
       y += (fz + 1.5) * 1.4;
     });
-    if (M.titLines.length) y += fz * 1.0;
+    if (M.titLines.length) y += fz * 1.8;
 
     // Si va a ocupar 2 hojas, reservar lugar para el número de página
     var limite = unaHoja ? F.bottom : F.bottom - 12;
     for (var i = 0; i < M.body.length; i++) {
       var r = M.body[i];
-      if (r.gap) { y += fz * 0.3; continue; }
-      if (r.parEnd) { y += fz * 0.6; continue; }
+      if (r.gap) continue;
+      if (r.parEnd) { y += M.lh * 0.75; continue; }
       // ¿Quedan pocos renglones? que la firma no quede sola en otra hoja
       var restantes = 0;
       for (var k = i; k < M.body.length; k++) if (M.body[k].text) restantes++;
@@ -172,11 +173,11 @@
 
     // Firma a la derecha, debajo del texto
     if (y + M.firmaBloque > limite) { page = { items: [] }; pages.push(page); y = F.top; }
-    y += fz * 0.8;
+    y += fz * 1.0;
     var fx = F.x + F.w - F.firmaW - 6;
     page.items.push({ type: 'firma', x: fx, y: y, w: F.firmaW, h: M.firmaH });
-    page.items.push({ type: 'text', text: nombreDr, x: fx - 20, y: y + M.firmaH + 9, size: F.fondo === 'receta' ? 8 : 9, bold: true,
-                      color: AZUL, align: 'center', w: F.firmaW + 40 });
+    page.items.push({ type: 'text', text: 'Dr. Pablo Vidal González', x: fx - 60, y: y + M.firmaH + M.nombreDr * 1.1,
+                      size: M.nombreDr, bold: true, color: AZUL, align: 'center', w: F.firmaW + 120 });
 
     if (pages.length > 1) {
       pages.forEach(function (p, n) {
