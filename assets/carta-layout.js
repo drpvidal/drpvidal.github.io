@@ -111,7 +111,7 @@
       var body = renglones(cuerpo, F.w, m);
       var firmaH = F.firmaW * FIRMA_RATIO;
       // Nombre del médico bajo la firma: el mismo del membrete, más grande que el texto
-      var NOMBRE_DR = f * 1.1;
+      var NOMBRE_DR = f * 0.9;
       var cabecera = (fecha ? f + f * 2.2 : 0) + (titLines.length ? titLines.length * (f + 1.5) * 1.4 + f * 1.8 : 0);
       var bodyH = 0;
       // Un renglón en blanco entre párrafos (ej. después de "A quien corresponda:")
