@@ -7,6 +7,7 @@ const IMG = {
   header: path.join(ASSETS, 'header.jpg'),
   footer: path.join(ASSETS, 'footer.jpg'),
   firma: path.join(ASSETS, 'firma.png'),
+  nombre: path.join(ASSETS, 'nombre-dr.png'),
   receta: path.join(ASSETS, 'receta-libre-fondo-hq.jpg')
 };
 
@@ -45,8 +46,8 @@ module.exports = async (req, res) => {
         doc.image(IMG.footer, 0, F.H - F.footerH, { width: F.W, height: F.footerH });
       }
       page.items.forEach(it => {
-        if (it.type === 'firma') {
-          doc.image(IMG.firma, it.x, it.y, { width: it.w, height: it.h });
+        if (it.type === 'firma' || it.type === 'nombre') {
+          doc.image(IMG[it.type], it.x, it.y, { width: it.w, height: it.h });
           return;
         }
         doc.font(it.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(it.size).fillColor(it.color);

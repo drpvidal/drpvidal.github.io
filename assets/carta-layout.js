@@ -9,6 +9,7 @@
   else root.CartaLayout = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   var FIRMA_RATIO = 690 / 1546; // alto / ancho de assets/firma.png
+  var NOMBRE_RATIO = 649 / 53;  // ancho / alto de assets/nombre-dr.png (recortado del membrete)
   var AZUL = '#1660A0';         // mismo azul de "Dr. Pablo Vidal González" en el membrete
   var INTERLINEADO = 1.8;       // 1.5 renglones (como en Word) con un poco más de aire
 
@@ -94,7 +95,7 @@
   /* medir(texto, tamaño, negrita) -> ancho en pt
      Regresa { formato, fontSize, pages: [ { items: [...] } ] }
      item: {type:'text', text, x, y, size, bold, color, align, w, justify}
-           {type:'firma', x, y, w, h}  (y = borde superior; text y = línea base) */
+           {type:'firma'|'nombre', x, y, w, h}  (y = borde superior; text y = línea base) */
   function calcular(opts, medir) {
     var F = formato(opts.tamano);
     var titulo = String(opts.titulo || '').trim();
@@ -109,13 +110,13 @@
       var titLines = titulo ? partirLinea(titulo.split(/\s+/), F.w, mb) : [];
       var body = renglones(cuerpo, F.w, m);
       var firmaH = F.firmaW * FIRMA_RATIO;
-      // Nombre del médico bajo la firma: siempre un poco MÁS grande que el texto
-      var NOMBRE_DR = f + 1;
+      // Nombre del médico bajo la firma: el mismo del membrete, más grande que el texto
+      var NOMBRE_DR = f * 1.4;
       var cabecera = (fecha ? f + f * 2.2 : 0) + (titLines.length ? titLines.length * (f + 1.5) * 1.4 + f * 1.8 : 0);
       var bodyH = 0;
       // Un renglón en blanco entre párrafos (ej. después de "A quien corresponda:")
       body.forEach(function (r) { bodyH += r.gap ? 0 : r.parEnd ? lh * 0.75 : lh; });
-      var firmaBloque = f * 1.0 + firmaH + NOMBRE_DR * 1.8;
+      var firmaBloque = f * 1.0 + firmaH + NOMBRE_DR + 4;
       return { f: f, lh: lh, nombreDr: NOMBRE_DR, titLines: titLines, body: body, firmaH: firmaH,
                cabecera: cabecera, bodyH: bodyH, firmaBloque: firmaBloque,
                total: cabecera + bodyH + firmaBloque };
@@ -177,8 +178,9 @@
     y += fz * 1.0;
     var fx = F.x + F.w - F.firmaW - 6;
     page.items.push({ type: 'firma', x: fx, y: y, w: F.firmaW, h: M.firmaH });
-    page.items.push({ type: 'text', text: 'Dr. Pablo Vidal González', x: fx - 60, y: y + M.firmaH + M.nombreDr * 1.1,
-                      size: M.nombreDr, bold: true, color: AZUL, align: 'center', w: F.firmaW + 120 });
+    var nh = M.nombreDr, nw = nh * NOMBRE_RATIO;
+    var nx = Math.min(fx + F.firmaW / 2 - nw / 2, F.x + F.w - nw);
+    page.items.push({ type: 'nombre', x: nx, y: y + M.firmaH + 2, w: nw, h: nh });
 
     if (pages.length > 1) {
       pages.forEach(function (p, n) {

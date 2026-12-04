@@ -244,7 +244,7 @@ function pintarPaginas(d){
       html+='<img src="assets/footer.jpg" style="left:0;top:'+(F.H-F.footerH)+'px;width:'+F.W+'px;height:'+F.footerH+'px">';
     }
     p.items.forEach(function(it){
-      if(it.type==='firma'){html+='<img src="assets/firma.png" style="left:'+it.x+'px;top:'+it.y+'px;width:'+it.w+'px;height:'+it.h+'px">';return;}
+      if(it.type==='firma'||it.type==='nombre'){html+='<img src="assets/'+(it.type==='firma'?'firma.png':'nombre-dr.png')+'" style="left:'+it.x+'px;top:'+it.y+'px;width:'+it.w+'px;height:'+it.h+'px">';return;}
       var top=it.y-it.size*0.718; // de línea base a borde superior (Helvetica)
       html+='<div class="ln'+(it.justify?' j':'')+'" style="left:'+it.x+'px;top:'+top+'px;width:'+it.w+'px;font-size:'+it.size+'px;line-height:'+it.size+'px;height:'+it.size*1.2+'px;'+
         'font-weight:'+(it.bold?'700':'400')+';color:'+it.color+';text-align:'+(it.justify?'justify':it.align)+'">'+esc_(it.text)+'</div>';
