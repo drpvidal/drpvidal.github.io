@@ -1,3 +1,4 @@
+const claude = require('./_claude');
 const { Resend } = require('resend');
 const {
   Document, Packer, Paragraph, TextRun, AlignmentType, UnderlineType, PageBreak
@@ -66,7 +67,7 @@ module.exports = async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-5',
+          model: claude.MODELO,
           max_tokens: 1000,
           messages: [{ role: 'user', content: 'Eres un asistente médico. Tienes estas indicaciones de alta:\n\n' + baseTexto + '\n\nEl médico quiere hacer estos cambios:\n' + indicacionesExtra + '\n\nDevuelve SOLO un JSON array con este formato exacto, sin texto adicional:\n[{"seccion":"MEDICAMENTOS","items":[{"nombre":"ULSEN (Omeprazol) capsulas 40mg.","instruccion":"Tomar..."}]},{"seccion":"MEDIDAS GENERALES","items":[{"instruccion":"Dieta..."}]},{"seccion":"AVISAR DE INMEDIATO EN CASO DE","items":[{"instruccion":"Fiebre."}]}]' }]
         })
@@ -87,7 +88,7 @@ module.exports = async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-5',
+          model: claude.MODELO,
           max_tokens: 1200,
           messages: [{ role: 'user', content: 'Eres un asistente médico cirujano. El médico quiere agregar una hoja de indicaciones específicas para este paciente postoperado de: ' + (procedimiento || '') + '.\n\nEl médico indicó los temas a incluir:\n' + indicacionesEspeciales + '\n\nGenera una página de indicaciones postoperatorias específicas. REGLAS DE FORMATO OBLIGATORIAS:\n- El título va en MAYÚSCULAS en la primera línea\n- Los subtítulos de sección terminan con dos puntos, ejemplo: Cuidados de la herida:\n- Cada punto empieza con formato 1.- texto\n- NO uses #, ##, **, *, ni ningún formato Markdown\n- Responde SOLO con las indicaciones, sin explicaciones adicionales' }]
         })

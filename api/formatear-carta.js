@@ -3,7 +3,7 @@
 // el cuerpo de la carta listo para imprimir (sin título, fecha ni firma,
 // que la app agrega sola).
 
-const MODELOS = ['claude-sonnet-5-5', 'claude-sonnet-4-5'];
+const claude = require('./_claude');
 
 const MEDICO = 'Dr. Pablo Vidal González, Cirujano General y Gastrointestinal, ' +
   'laparoscopía avanzada y bariatría, Centro Médico ABC Campus Observatorio, Ciudad de México';
@@ -78,23 +78,7 @@ Devuelve únicamente el texto de la carta.`;
 }
 
 async function llamarClaude(prompt) {
-  let ultimoError = null;
-  for (const model of MODELOS) {
-    try {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: 1200, temperature: 0.3, messages: [{ role: 'user', content: prompt }] })
-      });
-      const data = await r.json();
-      if (r.ok && Array.isArray(data.content)) {
-        const texto = data.content.map(i => i.text || '').join('').trim();
-        if (texto) return texto;
-      }
-      ultimoError = new Error((data && data.error && data.error.message) || ('Error ' + r.status));
-    } catch (e) { ultimoError = e; }
-  }
-  throw ultimoError || new Error('Sin respuesta de la IA');
+  return claude.texto(prompt, 1200);
 }
 
 module.exports = async (req, res) => {
