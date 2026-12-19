@@ -9,6 +9,19 @@ const NEGRO = '000000';
 const SZ    = 22;
 const FONT  = 'Arial';
 
+// Extrae y valida el JSON de secciones que devuelve la IA; null si no sirve.
+function parseSecciones(texto) {
+  const limpio = String(texto || '').replace(/```json|```/g, '');
+  const ini = limpio.indexOf('['), fin = limpio.lastIndexOf(']');
+  if (ini < 0 || fin <= ini) return null;
+  let datos;
+  try { datos = JSON.parse(limpio.slice(ini, fin + 1)); } catch (e) { return null; }
+  if (!Array.isArray(datos) || !datos.length) return null;
+  const ok = datos.every(s => s && typeof s.seccion === 'string' && Array.isArray(s.items) &&
+    s.items.every(it => it && typeof it.instruccion === 'string' && (it.nombre === undefined || typeof it.nombre === 'string')));
+  return ok ? datos : null;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -56,6 +69,9 @@ module.exports = async (req, res) => {
     let biomicsItem = INDICACIONES_BASE[0].items[1];
 
     // ── Llamada a IA para modificar medicamentos ──────────────────────────────
+    // Si la IA no devuelve cambios válidos se avisa con un error: nunca se manda la base
+    // en silencio como si los cambios se hubieran aplicado.
+    let cambiosAplicados = false;
     if (indicacionesExtra && indicacionesExtra.trim()) {
       const baseTexto = INDICACIONES_BASE.map(s =>
         s.seccion + ':\n' + s.items.map((item, i) =>
@@ -63,43 +79,42 @@ module.exports = async (req, res) => {
         ).join('\n')
       ).join('\n\n');
 
-      const aiRes = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({
-          model: claude.MODELO,
-          max_tokens: 1000,
-          messages: [{ role: 'user', content: 'Eres un asistente médico. Tienes estas indicaciones de alta:\n\n' + baseTexto + '\n\nEl médico quiere hacer estos cambios:\n' + indicacionesExtra + '\n\nDevuelve SOLO un JSON array con este formato exacto, sin texto adicional:\n[{"seccion":"MEDICAMENTOS","items":[{"nombre":"ULSEN (Omeprazol) capsulas 40mg.","instruccion":"Tomar..."}]},{"seccion":"MEDIDAS GENERALES","items":[{"instruccion":"Dieta..."}]},{"seccion":"AVISAR DE INMEDIATO EN CASO DE","items":[{"instruccion":"Fiebre."}]}]' }]
-        })
-      });
-      const aiData = await aiRes.json();
-      const aiText = aiData.content.map(i => i.text || '').join('').replace(/```json|```/g, '').trim();
-      try {
-        seccionesFinales = JSON.parse(aiText);
-        const medSec = seccionesFinales.find(s => s.seccion === 'MEDICAMENTOS');
-        if (medSec && medSec.items[1]) biomicsItem = medSec.items[1];
-      } catch(e) { seccionesFinales = INDICACIONES_BASE; }
+      const prompt = 'Eres un asistente médico. Estas son las indicaciones de alta actuales:\n\n' + baseTexto +
+        '\n\nEl médico pidió estos cambios (dictado, puede tener errores de transcripción):\n' + indicacionesExtra +
+        '\n\nAplica TODOS los cambios pedidos: cambiar, quitar o agregar medicamentos, medidas o signos de alarma, y ajustar dosis, frecuencia o días. ' +
+        'Conserva sin cambios todo lo que el médico no mencionó. Los medicamentos llevan "nombre" (MARCA (Genérico) forma concentración.) e "instruccion"; las demás secciones solo "instruccion". ' +
+        'No inventes dosis que no se dictaron.\n\n' +
+        'Devuelve SOLO un JSON array, sin texto antes ni después, con este formato exacto:\n' +
+        '[{"seccion":"MEDICAMENTOS","items":[{"nombre":"ULSEN (Omeprazol) cápsulas 40mg.","instruccion":"Tomar..."}]},{"seccion":"MEDIDAS GENERALES","items":[{"instruccion":"Dieta..."}]},{"seccion":"AVISAR DE INMEDIATO EN CASO DE","items":[{"instruccion":"Fiebre."}]}]';
+      let aiText = '';
+      try { aiText = await claude.texto(prompt, 4000); }
+      catch (e) { return res.status(502).json({ error: 'La IA no respondió para aplicar los cambios de medicamentos. Intenta de nuevo; no se envió nada.' }); }
+      const parsed = parseSecciones(aiText);
+      if (!parsed) {
+        console.error('generar-alta: respuesta de IA no válida', aiText.slice(0, 500));
+        return res.status(502).json({ error: 'No se pudieron aplicar los cambios pedidos a las indicaciones. Intenta de nuevo o escríbelos de otra forma; no se envió nada.' });
+      }
+      seccionesFinales = parsed;
+      cambiosAplicados = true;
+      const medSec = seccionesFinales.find(s => s.seccion === 'MEDICAMENTOS');
+      const antibiotico = medSec && (medSec.items.find(it => /biomics|cefixima/i.test(it.nombre || '')) || medSec.items[1]);
+      if (antibiotico) biomicsItem = antibiotico;
     }
 
     // ── Llamada a IA para indicaciones especiales ─────────────────────────────
     let hojaEspecial = null;
     if (indicacionesEspeciales && indicacionesEspeciales.trim()) {
-      const aiRes2 = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({
-          model: claude.MODELO,
-          max_tokens: 1200,
-          messages: [{ role: 'user', content: 'Eres un asistente médico cirujano. El médico quiere agregar una hoja de indicaciones específicas para este paciente postoperado de: ' + (procedimiento || '') + '.\n\nEl médico indicó los temas a incluir:\n' + indicacionesEspeciales + '\n\nGenera una página de indicaciones postoperatorias específicas. REGLAS DE FORMATO OBLIGATORIAS:\n- El título va en MAYÚSCULAS en la primera línea\n- Los subtítulos de sección terminan con dos puntos, ejemplo: Cuidados de la herida:\n- Cada punto empieza con formato 1.- texto\n- NO uses #, ##, **, *, ni ningún formato Markdown\n- Responde SOLO con las indicaciones, sin explicaciones adicionales' }]
-        })
-      });
-      const aiData2 = await aiRes2.json();
-      hojaEspecial = aiData2.content.map(i => i.text || '').join('').trim();
+      try {
+        hojaEspecial = await claude.texto('Eres un asistente médico cirujano. El médico quiere agregar una hoja de indicaciones específicas para este paciente postoperado de: ' + (procedimiento || '') + '.\n\nEl médico indicó los temas a incluir:\n' + indicacionesEspeciales + '\n\nGenera una página de indicaciones postoperatorias específicas. REGLAS DE FORMATO OBLIGATORIAS:\n- El título va en MAYÚSCULAS en la primera línea\n- Los subtítulos de sección terminan con dos puntos, ejemplo: Cuidados de la herida:\n- Cada punto empieza con formato 1.- texto\n- NO uses #, ##, **, *, ni ningún formato Markdown\n- Responde SOLO con las indicaciones, sin explicaciones adicionales', 2500);
+      } catch (e) {
+        return res.status(502).json({ error: 'La IA no respondió para la hoja de indicaciones específicas. Intenta de nuevo; no se envió nada.' });
+      }
+      if (!hojaEspecial) return res.status(502).json({ error: 'La IA devolvió la hoja de indicaciones específicas vacía. Intenta de nuevo; no se envió nada.' });
     }
 
 
     if (previewOnly) {
-      return res.status(200).json({ status: 'ok', secciones: seccionesFinales, hojaEspecial });
+      return res.status(200).json({ status: 'ok', secciones: seccionesFinales, hojaEspecial, cambiosAplicados });
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -239,7 +254,9 @@ module.exports = async (req, res) => {
         }),
         new Paragraph({ children: [tb('1.-  '), tb(biomicsItem.nombre, { underline: { type: UnderlineType.SINGLE } })], ...sp(20) }),
         new Paragraph({ children: [t(biomicsItem.instruccion)], indent: { left: 360 }, ...sp(60) }),
-        new Paragraph({ children: [t('Favor de surtir una caja con 6 cápsulas')], indent: { left: 360 }, ...sp(400) }),
+        ...(biomicsItem === INDICACIONES_BASE[0].items[1] || /biomics|cefixima/i.test(biomicsItem.nombre || '')
+          ? [new Paragraph({ children: [t('Favor de surtir una caja con 6 cápsulas')], indent: { left: 360 }, ...sp(400) })]
+          : [blank(400)]),
         new Paragraph({ children: [tb('DR. PABLO VIDAL GONZÁLEZ')], alignment: AlignmentType.RIGHT, ...sp(0, 240) }),
       ];
     }
@@ -270,8 +287,12 @@ module.exports = async (req, res) => {
     const base64Ind   = bufferInd.toString('base64');
     const base64Rec   = bufferRec.toString('base64');
 
-    const nombreBase  = (nombre||'Paciente').replace(/\s+/g, '_');
-    const fechaBase   = (fecha||'').replace(/\s+/g, '_');
+    const nombreBase  = (nombre||'Paciente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const fechaBase   = (fecha||'').replace(/[^A-Za-z0-9]+/g, '_');
+    const adjuntos = [
+      { filename: 'Indicaciones_' + nombreBase + '_' + fechaBase + '.docx', content: base64Ind },
+      { filename: 'Receta_' + nombreBase + '_' + fechaBase + '.docx', content: base64Rec },
+    ];
 
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({
@@ -279,13 +300,11 @@ module.exports = async (req, res) => {
       to: ['drpablovidal@gmail.com'],
       subject: 'Alta: ' + (nombre||'Paciente') + ' — ' + (fecha||''),
       html: '<div style="font-family:Arial,sans-serif;max-width:600px"><h2 style="color:#365F91">SyncMed One — Indicaciones de Alta Dr. Pablo Vidal</h2><table cellpadding="7" border="1" style="border-collapse:collapse;width:100%;font-size:13px"><tr><td><b>Paciente</b></td><td>' + (nombre||'-') + '</td></tr><tr><td><b>Fecha</b></td><td>' + (fecha||'-') + '</td></tr><tr><td><b>Edad</b></td><td>' + (edad||'-') + '</td></tr><tr><td><b>FN</b></td><td>' + (fechaNacimiento||'-') + '</td></tr><tr><td><b>Procedimiento</b></td><td>' + (procedimiento||'-') + '</td></tr><tr><td><b>Cita</b></td><td>' + (fechaCita||'-') + '</td></tr></table><p style="font-size:12px;color:#555">📎 Adjunto 1: Indicaciones de alta<br>📎 Adjunto 2: Receta</p>' + (indicacionesExtra ? '<p><b>Cambios medicamentos:</b> ' + indicacionesExtra + '</p>' : '') + (indicacionesEspeciales ? '<p><b>Indicaciones especiales:</b> ' + indicacionesEspeciales + '</p>' : '') + '</div>',
-      attachments: [
-        { filename: 'Indicaciones_' + nombreBase + '_' + fechaBase + '.docx', content: base64Ind },
-        { filename: 'Receta_' + nombreBase + '_' + fechaBase + '.docx', content: base64Rec },
-      ]
+      attachments: adjuntos
     });
 
-    res.status(200).json({ status: 'ok' });
+    // Los Word también regresan a la app para descargarlos y editarlos.
+    res.status(200).json({ status: 'ok', cambiosAplicados, attachments: adjuntos });
 
   } catch (error) {
     console.error('Error generar-alta:', error);

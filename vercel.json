@@ -6,6 +6,9 @@
     },
     "api/anthropic.js": {
       "maxDuration": 60
+    },
+    "api/generar-alta.js": {
+      "maxDuration": 60
     }
   }
 }
