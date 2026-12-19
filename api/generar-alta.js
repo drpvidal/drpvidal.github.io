@@ -30,7 +30,9 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { nombre, edad, fechaNacimiento, procedimiento, fecha, fechaCita, indicacionesExtra, indicacionesEspeciales, previewOnly } = req.body;
+    const { nombre, edad, fechaNacimiento, procedimiento, fecha, fechaCita, indicacionesExtra, indicacionesEspeciales, previewOnly, seccionesRevisadas, hojaEspecialRevisada, soloDocumentos } = req.body;
+    // Lo que el médico ya revisó en la vista previa se usa tal cual, sin volver a pedirlo a la IA.
+    const revisadas = seccionesRevisadas ? parseSecciones(JSON.stringify(seccionesRevisadas)) : null;
 
     const INDICACIONES_BASE = [
       {
@@ -72,7 +74,13 @@ module.exports = async (req, res) => {
     // Si la IA no devuelve cambios válidos se avisa con un error: nunca se manda la base
     // en silencio como si los cambios se hubieran aplicado.
     let cambiosAplicados = false;
-    if (indicacionesExtra && indicacionesExtra.trim()) {
+    if (revisadas) {
+      seccionesFinales = revisadas;
+      cambiosAplicados = true;
+      const medSec = seccionesFinales.find(s => s.seccion === 'MEDICAMENTOS');
+      const antibiotico = medSec && (medSec.items.find(it => /biomics|cefixima/i.test(it.nombre || '')) || medSec.items[1]);
+      if (antibiotico) biomicsItem = antibiotico;
+    } else if (indicacionesExtra && indicacionesExtra.trim()) {
       const baseTexto = INDICACIONES_BASE.map(s =>
         s.seccion + ':\n' + s.items.map((item, i) =>
           (i+1) + '.- ' + (item.nombre ? item.nombre + ' ' : '') + item.instruccion
@@ -103,7 +111,9 @@ module.exports = async (req, res) => {
 
     // ── Llamada a IA para indicaciones especiales ─────────────────────────────
     let hojaEspecial = null;
-    if (indicacionesEspeciales && indicacionesEspeciales.trim()) {
+    if (typeof hojaEspecialRevisada === 'string' && hojaEspecialRevisada.trim()) {
+      hojaEspecial = hojaEspecialRevisada.trim().slice(0, 8000);
+    } else if (indicacionesEspeciales && indicacionesEspeciales.trim()) {
       try {
         hojaEspecial = await claude.texto('Eres un asistente médico cirujano. El médico quiere agregar una hoja de indicaciones específicas para este paciente postoperado de: ' + (procedimiento || '') + '.\n\nEl médico indicó los temas a incluir:\n' + indicacionesEspeciales + '\n\nGenera una página de indicaciones postoperatorias específicas. REGLAS DE FORMATO OBLIGATORIAS:\n- El título va en MAYÚSCULAS en la primera línea\n- Los subtítulos de sección terminan con dos puntos, ejemplo: Cuidados de la herida:\n- Cada punto empieza con formato 1.- texto\n- NO uses #, ##, **, *, ni ningún formato Markdown\n- Responde SOLO con las indicaciones, sin explicaciones adicionales', 2500);
       } catch (e) {
@@ -293,6 +303,9 @@ module.exports = async (req, res) => {
       { filename: 'Indicaciones_' + nombreBase + '_' + fechaBase + '.docx', content: base64Ind },
       { filename: 'Receta_' + nombreBase + '_' + fechaBase + '.docx', content: base64Rec },
     ];
+
+    // Solo descargar los Word, sin mandar correo.
+    if (soloDocumentos) return res.status(200).json({ status: 'ok', cambiosAplicados, attachments: adjuntos });
 
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({

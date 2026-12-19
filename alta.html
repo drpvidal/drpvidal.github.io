@@ -166,6 +166,7 @@ textarea{min-height:92px;resize:vertical;line-height:1.45}.age{background:#f5f0f
   <div class="actions">
     <button class="btn sec" onclick="verPDF()">Ver PDF</button>
     <button class="btn sec" onclick="generarPDFManual()">Descargar PDF</button>
+    <button id="btnWord" class="btn sec" onclick="descargarWord()">Descargar Word</button>
     <button id="btnEnviar" class="btn" onclick="enviarAlta(false)">Enviar por correo</button>
     <button class="btn" onclick="enviarAlta(true)">Generar PDF y enviar correo</button>
   </div>
@@ -202,6 +203,15 @@ const INDICACIONES_BASE_CLIENTE = [
   ]}
 ];
 let seccionesPreview = INDICACIONES_BASE_CLIENTE;
+// Texto de cambios con el que se generó la vista previa: lo que se envía o descarga debe ser lo revisado.
+let cambiosPreviewDe = {extra:'',especiales:''};
+function cambiosPendientes(d){return (d.extra||'')!==cambiosPreviewDe.extra||(d.especiales||'')!==cambiosPreviewDe.especiales;}
+async function asegurarCambiosRevisados(d){
+  if(!cambiosPendientes(d))return true;
+  const ok=await generarCambiosPreview();
+  if(ok)status('Apliqué los cambios en la vista previa. Revísala y vuelve a presionar el botón.','ok');
+  return false;
+}
 let hojaEspecialPreview = '';
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function formatoMedicamentoPreview(nombre){
@@ -367,13 +377,13 @@ async function generarCambiosPreview(){
     if(!res.ok||data.status!=='ok')throw new Error(data.error||'No se pudo generar vista previa');
     seccionesPreview=data.secciones||INDICACIONES_BASE_CLIENTE;
     hojaEspecialPreview=data.hojaEspecial||'';
+    cambiosPreviewDe={extra:d.extra||'',especiales:d.especiales||''};
     renderHojaPreview(seccionesPreview, hojaEspecialPreview);
-    status('Cambios generados. Revisa la hoja antes de enviar.','ok');
+    status('Cambios aplicados. Revisa la hoja antes de enviar.','ok');
+    return true;
   }catch(e){
-    seccionesPreview=aplicarCambiosLocales(INDICACIONES_BASE_CLIENTE,d.extra);
-    hojaEspecialPreview=d.especiales||'';
-    renderHojaPreview(seccionesPreview, hojaEspecialPreview);
-    status('No pude usar IA; apliqué/mostré los cambios dictados para revisión.','ok');
+    status('No se aplicaron los cambios: '+e.message,'err');
+    return false;
   }finally{
     if(btn){btn.disabled=false;btn.textContent=oldTxt||'Generar cambios'}
   }
@@ -394,16 +404,35 @@ function validar(d){if(!d.nombre)return'Falta el nombre del paciente.';if(!d.fn)
 function status(t,cls){const s=document.getElementById('status');s.className='status '+(cls||'');s.textContent=t}
 async function enviarAlta(generarPdfDespues){
   const d=datos();const err=validar(d);if(err){status(err,'err');return}
+  if(!(await asegurarCambiosRevisados(d)))return;
   const btn=document.getElementById('btnEnviar');if(btn)btn.disabled=true;status('Enviando correo de alta...');
   try{
-    const res=await fetch('/api/generar-alta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:d.nombre,edad:d.edad?d.edad+' años':'',fechaNacimiento:d.fn,procedimiento:d.procedimiento,fecha:fechaLarga(d.fechaAlta),fechaCita:fechaCorta(d.fechaCita),indicacionesExtra:d.extra,indicacionesEspeciales:d.especiales})});
+    const res=await fetch('/api/generar-alta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpoAlta(d))});
     const data=await res.json();if(!res.ok||data.status!=='ok')throw new Error(data.error||'No se pudo enviar');
     if(generarPdfDespues){await generarPDF(d,'download');status('Correo enviado y PDF descargado.','ok')}else{status('Correo enviado con indicaciones de alta y receta.','ok')}
   }catch(e){status('Error: '+e.message,'err')}finally{if(btn)btn.disabled=false}
 }
-async function generarPDFManual(){const d=datos();const err=validar(d);if(err){status(err,'err');return}await generarPDF(d,'download');status('PDF descargado.','ok')}
+function cuerpoAlta(d,extra){return Object.assign({nombre:d.nombre,edad:d.edad?d.edad+' años':'',fechaNacimiento:d.fn,procedimiento:d.procedimiento,fecha:fechaLarga(d.fechaAlta),fechaCita:fechaCorta(d.fechaCita),indicacionesExtra:d.extra,indicacionesEspeciales:d.especiales,seccionesRevisadas:seccionesPreview,hojaEspecialRevisada:hojaEspecialPreview||''},extra||{});}
+async function descargarWord(){
+  const d=datos();const err=validar(d);if(err){status(err,'err');return}
+  if(!(await asegurarCambiosRevisados(d)))return;
+  const btn=document.getElementById('btnWord');if(btn)btn.disabled=true;status('Preparando Word...');
+  try{
+    const res=await fetch('/api/generar-alta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpoAlta(d,{soloDocumentos:true}))});
+    const data=await res.json();if(!res.ok||data.status!=='ok')throw new Error(data.error||'No se pudo preparar el Word');
+    for(const a of (data.attachments||[])){
+      const bytes=Uint8Array.from(atob(a.content),c=>c.charCodeAt(0));
+      const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));
+      const link=document.createElement('a');link.href=url;link.download=a.filename;document.body.appendChild(link);link.click();document.body.removeChild(link);setTimeout(()=>URL.revokeObjectURL(url),60000);
+      await new Promise(r=>setTimeout(r,400));
+    }
+    status('Word descargados: indicaciones y receta.','ok');
+  }catch(e){status('Error: '+e.message,'err')}finally{if(btn)btn.disabled=false}
+}
+async function generarPDFManual(){const d=datos();const err=validar(d);if(err){status(err,'err');return}if(!(await asegurarCambiosRevisados(d)))return;await generarPDF(d,'download');status('PDF descargado.','ok')}
 async function verPDF(){
   const d=datos();const err=validar(d);if(err){status(err,'err');return}
+  if(!(await asegurarCambiosRevisados(d)))return;
   const win=window.open('about:blank','_blank');
   if(win)win.document.write('<p style="font-family:Arial;padding:20px">Generando PDF...</p>');
   await generarPDF(d,'ver',win);
@@ -411,6 +440,7 @@ async function verPDF(){
 }
 async function compartirPDF(){
   const d=datos();const err=validar(d);if(err){status(err,'err');return}
+  if(!(await asegurarCambiosRevisados(d)))return;
   const blob=await generarPDF(d,'blob');
   const nombre='Alta_'+d.nombre.replace(/\s+/g,'_')+'.pdf';
   const file=new File([blob],nombre,{type:'application/pdf'});
@@ -420,10 +450,50 @@ function waitImages(el){
   const imgs=[...el.querySelectorAll('img')];
   return Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(res=>{img.onload=res;img.onerror=res;})));
 }
+// PDF con texto real (seleccionable y editable): se copia la posición de cada línea de la hoja HTML.
+function rgbDeCss(c){const m=String(c||'').match(/rgba?\(([^)]+)\)/);if(!m)return null;const p=m[1].split(',').map(x=>parseFloat(x));if(p.length>3&&p[3]===0)return null;return p.slice(0,3);}
+function imagenDataURL(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);return c.toDataURL(/\.png/i.test(img.src)?'image/png':'image/jpeg',0.95);}
+function fuentePdf(pdf,cs){const bold=(parseInt(cs.fontWeight,10)||400)>=600;const italic=cs.fontStyle==='italic';pdf.setFont('helvetica',bold&&italic?'bolditalic':bold?'bold':italic?'italic':'normal');pdf.setFontSize(parseFloat(cs.fontSize));pdf.setTextColor(...(rgbDeCss(cs.color)||[0,0,0]));}
+function escribirLinea(pdf,texto,x,top,alto,size,ancho,subrayar,color){
+  const base=top+(alto-1.117*size)/2+0.905*size;
+  const w=pdf.getTextWidth(texto);
+  let cs=texto.length>1?(ancho-w)/(texto.length-1):0;cs=Math.max(-0.4,Math.min(0.4,cs));
+  pdf.text(texto,x,base,cs?{charSpace:cs}:undefined);
+  if(subrayar){pdf.setDrawColor(...color);pdf.setLineWidth(Math.max(0.4,size*0.06));pdf.line(x,base+size*0.12,x+ancho,base+size*0.12);}
+}
+function dibujarPaginaTexto(pdf,el){
+  const b=el.getBoundingClientRect();
+  el.querySelectorAll('*').forEach(n=>{const bg=rgbDeCss(getComputedStyle(n).backgroundColor);if(!bg)return;const r=n.getBoundingClientRect();pdf.setFillColor(...bg);pdf.rect(r.left-b.left,r.top-b.top,r.width,r.height,'F');});
+  el.querySelectorAll('img').forEach(img=>{if(!img.naturalWidth)return;const r=img.getBoundingClientRect();pdf.addImage(imagenDataURL(img),/\.png/i.test(img.src)?'PNG':'JPEG',r.left-b.left,r.top-b.top,r.width,r.height);});
+  el.querySelectorAll('li').forEach(li=>{
+    const cs=getComputedStyle(li);if(cs.listStyleType==='none')return;
+    const r=document.createRange();r.selectNodeContents(li);const rects=r.getClientRects();if(!rects.length)return;const f=rects[0];
+    const ordenada=li.parentElement&&li.parentElement.tagName==='OL';
+    const marca=ordenada?(Array.prototype.indexOf.call(li.parentElement.children,li)+1)+'.':'•';
+    fuentePdf(pdf,cs);const size=parseFloat(cs.fontSize);const w=pdf.getTextWidth(marca);
+    escribirLinea(pdf,marca,f.left-b.left-w-size*0.45,f.top-b.top,f.height,size,w,false);
+  });
+  const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;
+  while((node=walker.nextNode())){
+    const txt=node.nodeValue;if(!txt||!txt.trim())continue;
+    const cs=getComputedStyle(node.parentElement);if(cs.visibility==='hidden')continue;
+    fuentePdf(pdf,cs);const size=parseFloat(cs.fontSize);const color=rgbDeCss(cs.color)||[0,0,0];
+    const mayus=cs.textTransform==='uppercase';const subr=String(cs.textDecorationLine||cs.textDecoration||'').indexOf('underline')>=0;
+    const re=/\S+/g;let m,linea=null;const lineas=[];
+    while((m=re.exec(txt))){
+      const rg=document.createRange();rg.setStart(node,m.index);rg.setEnd(node,m.index+m[0].length);
+      const rs=rg.getClientRects();if(!rs.length)continue;const r=rs[0];
+      if(linea&&Math.abs(r.top-linea.top)<size*0.5){linea.texto+=' '+m[0];linea.right=r.right;linea.bottom=Math.max(linea.bottom,r.bottom);}
+      else{if(linea)lineas.push(linea);linea={texto:m[0],left:r.left,top:r.top,right:r.right,bottom:r.bottom};}
+    }
+    if(linea)lineas.push(linea);
+    lineas.forEach(l=>escribirLinea(pdf,mayus?l.texto.toUpperCase():l.texto,l.left-b.left,l.top-b.top,l.bottom-l.top,size,l.right-l.left,subr,color));
+  }
+}
 async function generarPDF(d,modo,previewWin){
   const pages=buildAltaPdfPagesHTML(d);
   const {jsPDF}=window.jspdf;
-  const pdf=new jsPDF({unit:'px',format:[612,792]});
+  const pdf=new jsPDF({unit:'pt',format:[612,792]});
   const host=document.createElement('div');
   host.style.position='fixed';host.style.left='-10000px';host.style.top='0';host.style.width='612px';host.style.background='#fff';host.style.zIndex='-1';
   document.body.appendChild(host);
@@ -431,9 +501,14 @@ async function generarPDF(d,modo,previewWin){
     host.innerHTML=pages[i];
     const el=host.firstElementChild;
     await waitImages(el);
-    const canvas=await html2canvas(el,{scale:3,useCORS:true,allowTaint:true,backgroundColor:'#ffffff',width:612,height:792,windowWidth:800,windowHeight:900,scrollX:0,scrollY:0});
     if(i>0)pdf.addPage([612,792]);
-    pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',0,0,612,792);
+    try{dibujarPaginaTexto(pdf,el);}
+    catch(e){
+      // Respaldo: la hoja como imagen, para no quedarse sin PDF.
+      console.error('PDF con texto falló; se usa imagen',e);
+      const canvas=await html2canvas(el,{scale:3,useCORS:true,allowTaint:true,backgroundColor:'#ffffff',width:612,height:792,windowWidth:800,windowHeight:900,scrollX:0,scrollY:0});
+      pdf.addImage(canvas.toDataURL('image/jpeg',0.98),'JPEG',0,0,612,792);
+    }
   }
   document.body.removeChild(host);
   const nombre='Alta_'+d.nombre.replace(/\s+/g,'_')+'.pdf';
