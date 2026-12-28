@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SyncMed One | Programación Quirúrgica — Dr. Pablo Vidal González</title>
-<script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
-<script src="consentimiento-observatorio.b64.js"></script>
 <script src="firma-pablo-vidal.b64.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -580,7 +578,23 @@ async function genConsentAI(){
   S.env=false;render();
 }
 
+// La librería de PDF se carga aparte para no retrasar la apertura de la página.
+let pdfLibPromise=null;
+function loadPdfLib(){
+  if(window.PDFLib)return Promise.resolve(true);
+  if(!pdfLibPromise)pdfLibPromise=new Promise(ok=>{
+    const s=document.createElement("script");
+    s.src="assets/pdf-lib.min.js";
+    s.onload=()=>ok(true);
+    s.onerror=()=>{pdfLibPromise=null;s.remove();ok(false);};
+    document.head.appendChild(s);
+  });
+  return pdfLibPromise;
+}
+window.addEventListener("load",()=>setTimeout(loadPdfLib,0));
+
 async function downloadConsentPdf(){
+  await loadPdfLib();
   if(!window.PDFLib){S.err="No cargó la librería para PDF. Verifica internet e intenta de nuevo.";render();return;}
   fillEmptyConsent();
   try{
