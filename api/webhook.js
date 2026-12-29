@@ -1,4 +1,5 @@
 const { Resend } = require('resend');
+const { edadTexto } = require('./_edad');
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -6,7 +7,7 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    const b = req.body;
+    const b = { ...req.body, edad: edadTexto(req.body.fechaNacimiento, req.body.edad) };
     const resend = new Resend(process.env.RESEND_API_KEY);
     const html = `
       <div style="font-family:Arial,sans-serif;max-width:700px;margin:0 auto;color:#1a1a1a">

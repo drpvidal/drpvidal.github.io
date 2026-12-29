@@ -1,5 +1,6 @@
 const claude = require('./_claude');
 const { Resend } = require('resend');
+const { edadTexto } = require('./_edad');
 const {
   Document, Packer, Paragraph, TextRun, AlignmentType, UnderlineType, PageBreak
 } = require('docx');
@@ -30,7 +31,9 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { nombre, edad, fechaNacimiento, procedimiento, fecha, fechaCita, indicacionesExtra, indicacionesEspeciales, previewOnly, seccionesRevisadas, hojaEspecialRevisada, soloDocumentos } = req.body;
+    const { nombre, edad: edadRecibida, fechaNacimiento, procedimiento, fecha, fechaCita, indicacionesExtra, indicacionesEspeciales, previewOnly, seccionesRevisadas, hojaEspecialRevisada, soloDocumentos } = req.body;
+    // La edad siempre se calcula aquí, venga o no de la app que llama.
+    const edad = edadTexto(fechaNacimiento, edadRecibida);
     // Lo que el médico ya revisó en la vista previa se usa tal cual, sin volver a pedirlo a la IA.
     const revisadas = seccionesRevisadas ? parseSecciones(JSON.stringify(seccionesRevisadas)) : null;
 
@@ -141,7 +144,7 @@ module.exports = async (req, res) => {
       pp.push(new Paragraph({ children: [tb('Paciente:  '), tb((nombre||'').toUpperCase())], ...sp(40) }));
       pp.push(new Paragraph({
         children: [
-          tb('Edad: '), t((edad||'').replace(/\s*años\s*$/i,'') + ' años'),
+          tb('Edad: '), t(edad),
           new TextRun({ text: '                                                                    ', font: FONT, size: SZ }),
           tb('FN: '), t(fechaNacimiento||''),
         ],
@@ -259,7 +262,7 @@ module.exports = async (req, res) => {
         new Paragraph({ children: [t('CDMX a  ' + (fecha||''))], alignment: AlignmentType.RIGHT, ...sp(200) }),
         new Paragraph({ children: [tb('Paciente:  '), tb((nombre||'').toUpperCase())], ...sp(80) }),
         new Paragraph({
-          children: [tb('Edad: '), t((edad||'').replace(/\s*años\s*$/i,'') + ' años'), new TextRun({ text: '                                                                    ', font: FONT, size: SZ }), tb('FN: '), t(fechaNacimiento||'')],
+          children: [tb('Edad: '), t(edad), new TextRun({ text: '                                                                    ', font: FONT, size: SZ }), tb('FN: '), t(fechaNacimiento||'')],
           ...sp(280)
         }),
         new Paragraph({ children: [tb('1.-  '), tb(biomicsItem.nombre, { underline: { type: UnderlineType.SINGLE } })], ...sp(20) }),
