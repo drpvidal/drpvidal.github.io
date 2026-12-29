@@ -125,9 +125,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--sync-blue)!important;
           <div style="font-size:12px;color:#666;margin-bottom:8px">Datos detectados — podés editar si es necesario:</div>
           <div class="grid2">
             <div class="form-group"><label class="form-label">Nombre del paciente</label><input type="text" id="foto-nombre" placeholder="Nombre completo"></div>
-            <div class="form-group"><label class="form-label">Fecha de nacimiento</label><input type="date" id="foto-dob" onchange="calcularEdad('foto')"></div>
+            <div class="form-group"><label class="form-label">Fecha de nacimiento</label><input type="date" id="foto-dob" onchange="calcularEdad('foto');avisoEdadEtiqueta(edadImpresaEtiqueta)"></div>
           </div>
-          <div class="form-group"><label class="form-label">Edad</label><input type="text" id="foto-edad" placeholder="Ej: 45 años"></div>
+          <div class="form-group"><label class="form-label">Edad</label><input type="text" id="foto-edad" placeholder="Ej: 45 años"><div id="foto-edad-aviso" role="alert" style="display:none;margin-top:6px;font-size:12px;color:#c62828"></div></div>
         </div>
       </div>
     </div>
@@ -512,6 +512,11 @@ function mostrarPasoVariantes(){
 
 function volverSeleccion(){document.getElementById('paso-seleccion').style.display='block';document.getElementById('paso-variantes').style.display='none';}
 
+// Las fotos del celular pesan más de lo que acepta el servidor: se reducen antes de leerlas.
+function reducirFoto(dataUrl){return new Promise(ok=>{const img=new Image();img.onload=()=>{try{const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85));}catch(err){ok(dataUrl);}};img.onerror=()=>ok(dataUrl);img.src=dataUrl;});}
+// La edad impresa sirve para detectar una fecha mal leída (se tolera 1 año por cumpleaños reciente).
+function avisoEdadEtiqueta(impresa){const aviso=document.getElementById('foto-edad-aviso');const m=/^\s*(\d{1,3})\s*(a|años?|anos?)?\.?\s*$/i.exec(String(impresa||''));const calc=parseInt(edadDesdeFecha(document.getElementById('foto-dob').value),10);const mal=m&&!isNaN(calc)&&Math.abs(calc-m[1])>1;aviso.textContent=mal?'Revisa la fecha de nacimiento: la etiqueta dice '+m[1]+' años y con esta fecha son '+calc+'.':'';aviso.style.display=mal?'block':'none';}
+let edadImpresaEtiqueta='';
 async function handleEtiqueta(e){
   const file=e.target.files[0];if(!file)return;
   const reader=new FileReader();
@@ -521,15 +526,17 @@ async function handleEtiqueta(e){
     document.getElementById('preview-img').src=ev.target.result;
     const overlay=document.getElementById('scanning-overlay');
     overlay.style.display='flex';
-    const base64=ev.target.result.split(',')[1];
+    edadImpresaEtiqueta='';avisoEdadEtiqueta('');
+    ['foto-nombre','foto-dob','foto-edad'].forEach(id=>{document.getElementById(id).value='';});
+    const foto=await reducirFoto(ev.target.result);const base64=foto.split(',')[1];const tipo=foto.slice(5,foto.indexOf(';'));
     try{
-      const res=await fetch('/api/anthropic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:300,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:file.type,data:base64}},{type:'text',text:'Esta es una etiqueta de ingreso hospitalario. Extrae nombre completo, fecha de nacimiento y edad. Responde SOLO en JSON: {"nombre":"","fechaNacimiento":"YYYY-MM-DD","edad":""}. Si no encuentras algún dato usa cadena vacía.'}]}]})});
+      const res=await fetch('/api/anthropic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:300,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:tipo,data:base64}},{type:'text',text:'Esta es una etiqueta de ingreso hospitalario. Extrae nombre completo, fecha de nacimiento y edad. Responde SOLO en JSON: {"nombre":"","fechaNacimiento":"YYYY-MM-DD","edad":""}. Si no encuentras algún dato usa cadena vacía.'}]}]})});
       const data=await res.json();
       const parsed=JSON.parse(data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim());
       document.getElementById('foto-nombre').value=parsed.nombre||'';
       document.getElementById('foto-dob').value=fechaISODesdeTexto(parsed.fechaNacimiento);
       document.getElementById('foto-edad').value=parsed.edad||'';
-      calcularEdad('foto');
+      edadImpresaEtiqueta=parsed.edad||'';calcularEdad('foto');avisoEdadEtiqueta(edadImpresaEtiqueta);
       showToast('Etiqueta leída correctamente');
     }catch(err){showToast('No se pudo leer — ingresá manualmente');}
     document.getElementById('ocr-result').style.display='block';
@@ -593,6 +600,7 @@ async function enviarNotaSecretaria(){
 }
 
 function limpiarFormulario(){
+  edadImpresaEtiqueta='';avisoEdadEtiqueta('');
   ['foto-nombre','foto-dob','foto-edad','manual-nombre','manual-dob','manual-edad','diagnostico','otro-procedimiento','otra-institucion','otro-ayudante1','otro-ayudante2','otro-anestesio'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   ['procedimiento','institucion','ayudante1','ayudante2','anestesio'].forEach(id=>{document.getElementById(id).value='';});
   ['otro-procedimiento','otra-institucion','otro-ayudante1','otro-ayudante2','otro-anestesio'].forEach(id=>{document.getElementById(id).style.display='none';});
